@@ -127,7 +127,7 @@ export function SkillsView({character,characters,profiles,levels,resources,skill
     <div className="skill-summary"><div><span><BookOpen size={18}/> {isStaff?'Asignadas':'Mis habilidades'}</span><strong>{learned.length}</strong></div><div><span><Coins size={18}/> PC disponibles</span><strong>{format(character.pc)}</strong></div><div><span><Shield size={18}/> Nivel</span><strong>{level}</strong></div></div>
     {!isStaff&&personalProposals.some(x=>x.character_id===character.id)&&<section className="card skill-personal-proposals">
       <div className="card-header"><div><span className="overline">HABILIDADES INVENTADAS DURANTE LA PARTIDA</span><h3>Mis propuestas</h3></div><BookOpen size={20}/></div>
-      <div className="skill-requests-list">{personalProposals.filter(x=>x.character_id===character.id).slice(0,8).map(p=><div className="skill-request-row" key={p.id}>
+      <div className="skill-requests-list">{personalProposals.filter(x=>x.character_id===character.id).slice(0,20).map(p=><div className="skill-request-row" key={p.id}>
         <div><div className="request-title"><span className={`request-kind ${p.status==='pendiente'?'request-learning':''}`}>{p.status==='pendiente'?'PENDIENTE':p.status==='aprobada'?'APROBADA':'RECHAZADA'}</span><b>{p.name}</b></div>
         <small>{p.kind==='activa'?(p.resource_cost>0?`${p.resource_cost} ${p.resource_name} por uso`:'Sin consumo'):'Pasiva'} · {p.description}</small>
       </div></div>)}</div>
