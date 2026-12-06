@@ -183,3 +183,9 @@ export interface KnowledgeEntry {
   category:KnowledgeCategory; status:KnowledgeStatus; points:number
   dm_note:string; created_at:string; reviewed_at:string|null; updated_at:string
 }
+
+export interface InventoryItemRequest {
+ id:string;character_id:string;name:string;description:string;category:ItemCategory;quantity:number;
+ status:'pendiente'|'aprobada'|'rechazada';approved_item_id:string|null;created_at:string;resolved_at:string|null
+}
+export type InventoryRequestDraft=Pick<InventoryItemRequest,'name'|'description'|'category'|'quantity'>

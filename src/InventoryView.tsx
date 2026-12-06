@@ -1,7 +1,7 @@
 import { useMemo, useState, type FormEvent } from 'react'
 import { Archive, ArrowRight, Check, ChevronDown, Coins, Crown, Edit3, FlaskConical, Gem, KeyRound, LockKeyhole, Package, Plus, Search, Shield, Sparkles, Sword, Wallet, X } from 'lucide-react'
 import {FantasyIcon} from './lib/fantasyIcon'
-import type { Character, CharacterItem, CharacterWallet, ItemDefinition, ItemDraft, ItemCategory } from './types'
+import type { Character, CharacterItem, CharacterWallet, ItemDefinition, ItemDraft, ItemCategory, InventoryItemRequest, InventoryRequestDraft } from './types'
 
 const groups:{id:ItemCategory,title:string,description:string,Icon:typeof Package}[]=[
   {id:'arma',title:'Armas',description:'Una equipada a la vez',Icon:Sword},
@@ -25,6 +25,7 @@ export type InventoryProps={
  onEquip:(id:string,equip:boolean)=>Promise<boolean>;
  onUse:(id:string)=>Promise<boolean>;
  compactStaff?:boolean;
+ requests?:InventoryItemRequest[];onRequest?:(draft:InventoryRequestDraft)=>Promise<boolean>;
 }
 
 export function ItemEditor({existing,onClose,onSave,busy}: {existing:ItemDefinition|null;onClose:()=>void;onSave:InventoryProps['onSave'];busy:boolean}){
@@ -77,7 +78,18 @@ function InventoryItem({item,owned,busy,isStaff,onEquip,onUse,onGrant,onEdit,hid
  </article>
 }
 
-export function InventoryView({character,characters,isStaff,busy,items,owned,wallet,onSelectCharacter,onSave,onGrant,onAdjustMoney,onEquip,onUse,compactStaff=false}:InventoryProps){
+function PlayerItemRequests({requests,busy,onRequest}:{requests:InventoryItemRequest[];busy:boolean;onRequest:(draft:InventoryRequestDraft)=>Promise<boolean>}){
+ const [draft,setDraft]=useState<InventoryRequestDraft>({name:'',description:'',category:'objeto',quantity:1})
+ const [show,setShow]=useState(false)
+ const valid=draft.name.trim().length>=2&&Number.isInteger(draft.quantity)&&draft.quantity>=1&&draft.quantity<=100000
+ async function submit(e:FormEvent){e.preventDefault();if(!valid||busy)return;if(await onRequest({...draft,name:draft.name.trim(),description:draft.description.trim()})){setDraft({name:'',description:'',category:'objeto',quantity:1});setShow(false)}}
+ return <section className="card inv-fold"><div className="inv-fold-body"><div className="card-header"><div><span className="overline">SOLICITUDES AL DM</span><h3>Solicitar objeto</h3><p className="hint">Escribe el objeto que obtuviste durante la partida. Solo se incorporará tras la aprobación del DM y no se consumirá automáticamente.</p></div><button type="button" className="inv-button primary" onClick={()=>setShow(v=>!v)}><Plus size={17}/> {show?'Cerrar':'Nueva solicitud'}</button></div>
+ {show&&<form className="inventory-editor-form" onSubmit={e=>void submit(e)}><label>Nombre del objeto<input required minLength={2} maxLength={90} value={draft.name} onChange={e=>setDraft(d=>({...d,name:e.target.value}))} placeholder="Ej.: Mapa antiguo"/></label><label>Descripción / procedencia<textarea rows={3} maxLength={2000} value={draft.description} onChange={e=>setDraft(d=>({...d,description:e.target.value}))}/></label><div className="inv-fields-2"><label>Categoría<select value={draft.category} onChange={e=>setDraft(d=>({...d,category:e.target.value as ItemCategory}))}>{groups.map(g=><option value={g.id} key={g.id}>{g.title}</option>)}</select></label><label>Cantidad<input required type="number" min={1} max={100000} step={1} value={draft.quantity||''} onChange={e=>setDraft(d=>({...d,quantity:Number(e.target.value)}))}/></label></div><button type="submit" className="inv-button primary" disabled={busy||!valid}>{busy?'Enviando…':'Enviar solicitud al DM'}</button></form>}
+ {requests.length>0&&<details className="inv-edit-fold"><summary>Mis solicitudes ({requests.filter(r=>r.status==='pendiente').length} pendientes) <ChevronDown size={18}/></summary>{requests.map(r=><article className="inv-item" key={r.id}><strong>{r.name} · {r.quantity}</strong><small>{r.status==='pendiente'?'Pendiente':r.status==='aprobada'?'Aprobada':'Rechazada'} · {new Date(r.created_at).toLocaleDateString('es-CL')}</small>{r.description&&<p className="inv-item-description">{r.description}</p>}</article>)}</details>}
+ </div></section>
+}
+
+export function InventoryView({character,characters,isStaff,busy,items,owned,wallet,onSelectCharacter,onSave,onGrant,onAdjustMoney,onEquip,onUse,compactStaff=false,requests=[],onRequest}:InventoryProps){
  const [search,setSearch]=useState('')
  const [editor,setEditor]=useState<ItemDefinition|null|undefined>(undefined)
  const [showCatalog,setShowCatalog]=useState(false)
@@ -93,6 +105,7 @@ export function InventoryView({character,characters,isStaff,busy,items,owned,wal
  return <div className="stack inv-page">
   {!compactStaff&&<div className="page-heading inv-heading"><div><span className="overline">PERTENENCIAS DEL AVENTURERO</span><h1>Inventario</h1><p>Equipo, objetos, tesoros y dinero de tu personaje.</p></div>{isStaff&&<button className="inv-button primary" type="button" onClick={()=>setEditor(null)}><Plus size={17}/> Crear objeto</button>}</div>}
   {isStaff&&!compactStaff&&<div className="card inv-character-bar"><label><span>Personaje administrado</span><select value={character.id} onChange={e=>onSelectCharacter(e.target.value)}>{characters.map(c=><option key={c.id} value={c.id}>{c.name}</option>)}</select></label><span className="hint">Puedes asignar o retirar objetos individualmente; el jugador no puede editar cantidades ni dinero.</span></div>}
+  {!isStaff&&onRequest&&<PlayerItemRequests key={character.id} requests={requests.filter(r=>r.character_id===character.id)} busy={busy} onRequest={onRequest}/>}
   <div className="inv-overview"><div><Package size={21}/><span><strong>{fmt(ownedItems.length)}</strong><small>Tipos de objetos</small></span></div><div><Shield size={21}/><span><strong>{owned.filter(o=>o.equipped).length}/2</strong><small>Piezas equipadas</small></span></div><div><Coins size={21}/><span><strong>{fmt(funds.gold)} oro</strong><small>{fmt(funds.silver)} plata · {fmt(funds.copper)} cobre</small></span></div></div>
   <details className="card inv-fold" open><summary><span><Wallet size={21}/><strong>Bolsa de monedas</strong><small>Oro, plata y cobre</small></span><ChevronDown size={21}/></summary><div className="inv-fold-body"><div className="inv-money-grid"><div><Crown size={20}/><strong>{fmt(funds.gold)}</strong><small>Oro</small></div><div><Gem size={20}/><strong>{fmt(funds.silver)}</strong><small>Plata</small></div><div><Coins size={20}/><strong>{fmt(funds.copper)}</strong><small>Cobre</small></div></div><p className="hint">Equivalencia: 1 oro = 10 plata = 100 cobre; 1 plata = 10 cobre. El dinero pertenece al personaje.</p>
    {isStaff&&<form className="inv-money-editor" onSubmit={e=>void moneySubmit(e)}><div className="inv-fields-3"><label>Oro<input type="number" min={0} value={gold} onChange={e=>setGold(e.target.value)}/></label><label>Plata<input type="number" min={0} value={silver} onChange={e=>setSilver(e.target.value)}/></label><label>Cobre<input type="number" min={0} value={copper} onChange={e=>setCopper(e.target.value)}/></label></div><div className="inv-fields-2"><label>Movimiento<select value={moneyOperation} onChange={e=>setMoneyOperation(e.target.value as 'dar'|'retirar')}><option value="dar">Añadir</option><option value="retirar">Retirar</option></select></label><label>Motivo<input maxLength={200} value={reason} onChange={e=>setReason(e.target.value)}/></label></div><button className="inv-button primary" disabled={busy||!validMoney}>{moneyOperation==='dar'?'Entregar monedas':'Retirar monedas'}</button></form>}
